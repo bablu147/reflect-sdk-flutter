@@ -281,6 +281,7 @@ class ReflectPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                         put("model", Build.MODEL)
                         put("manufacturer", Build.MANUFACTURER)
                         put("locale", Locale.getDefault().toString())
+                        put("timezone", java.util.TimeZone.getDefault().id)
                     }
                     if (advertisingConsent) {
                         getGaid()?.let { device.put("gaid", it) }

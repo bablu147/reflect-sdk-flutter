@@ -337,7 +337,8 @@ public class ReflectPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
                 "os": "ios",
                 "os_version": UIDevice.current.systemVersion,
                 "model": UIDevice.current.model,
-                "locale": Locale.current.identifier
+                "locale": Locale.current.identifier,
+                "timezone": TimeZone.current.identifier
             ]
             if self.advertisingConsent {
                 if #available(iOS 14, *) {

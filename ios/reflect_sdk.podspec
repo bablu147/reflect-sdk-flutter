@@ -12,6 +12,15 @@ deep linking, and SKAN conversion value management.
   s.source           = { :path => '.' }
   s.source_files     = 'Classes/**/*'
 
+  # Apple Privacy Manifest — required by App Store since 1 May 2024.
+  # Declares data collected by this SDK (IDFA / IDFV / install_uuid,
+  # product interaction, purchase history, server-inferred coarse location)
+  # plus required-reason-code declarations (UserDefaults CA92.1, FileTimestamp
+  # C617.1). See Classes/PrivacyInfo.xcprivacy for the manifest content.
+  s.resource_bundles = {
+    'ReflectFlutter' => ['Classes/PrivacyInfo.xcprivacy']
+  }
+
   s.platform         = :ios, '13.0'
   s.swift_version    = '5.0'
 
