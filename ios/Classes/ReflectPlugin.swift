@@ -327,7 +327,7 @@ public class ReflectPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
                 "event_id": UUID().uuidString.replacingOccurrences(of: "-", with: ""),
                 "event_ts_ms": Int64(Date().timeIntervalSince1970 * 1000),
                 "install_uuid": self.installUuid,
-                "sdk_version": "flutter-1.1.0",
+                "sdk_version": "flutter-1.2.0",
                 "platform": "ios"
             ]
             if let userId = self.userId { payload["user_id"] = userId }

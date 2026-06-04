@@ -270,7 +270,7 @@ class ReflectPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                     put("event_id", UUID.randomUUID().toString().replace("-", ""))
                     put("event_ts_ms", System.currentTimeMillis())
                     put("install_uuid", installUuid)
-                    put("sdk_version", "flutter-1.1.0")
+                    put("sdk_version", "flutter-1.2.0")
                     put("platform", "android")
                     userId?.let { put("user_id", it) }
                     companyKey?.let { put("company_key", it) }
