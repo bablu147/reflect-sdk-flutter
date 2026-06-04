@@ -39,6 +39,14 @@ class Reflect {
   /// Clear the user ID (e.g., on logout).
   static Future<void> clearUserId() => ReflectMethodChannel.clearUserId();
 
+  /// Set the user's raw email, attached to future events as `email`
+  /// (omitted while consent is denied). The server hashes it — pass it raw.
+  static Future<void> setEmail(String email) =>
+      ReflectMethodChannel.setEmail(email);
+
+  /// Clear the stored email (e.g., on logout).
+  static Future<void> clearEmail() => ReflectMethodChannel.clearEmail();
+
   /// Set user-level properties that attach to all future events.
   static Future<void> setUserProperties(Map<String, dynamic> properties) =>
       ReflectMethodChannel.setUserProperties(properties);

@@ -13,6 +13,7 @@ class ReflectMethodChannel {
   static bool _initialized = false;
   static bool _debug = false;
   static String _consentState = 'granted';
+  static String? _email;
   static final StreamController<DeepLinkData> _deepLinkController =
       StreamController<DeepLinkData>.broadcast();
 
@@ -45,8 +46,11 @@ class ReflectMethodChannel {
       return;
     }
     final cleaned = result.cleanedProperties ?? properties;
-    // Attach consent_state to every event payload.
+    // Attach consent_state to every event payload. Attach the sticky email
+    // only when consent isn't denied; a per-event properties.email wins
+    // because `email` is set before spreading `cleaned`.
     final props = <String, dynamic>{
+      if (_email != null && _consentState != 'denied') 'email': _email,
       if (cleaned != null) ...cleaned,
       'consent_state': _consentState,
     };
@@ -88,6 +92,19 @@ class ReflectMethodChannel {
   static Future<void> clearUserId() async {
     if (!_initialized) return;
     await _channel.invokeMethod('clearUserId');
+  }
+
+  /// Set the sticky raw email attached to future events as `email` (unless
+  /// consent is denied). The server hashes it — never hash/normalize here.
+  /// Routed purely through the cross-platform property merge in [trackEvent],
+  /// so there is no native bridge call.
+  static Future<void> setEmail(String email) async {
+    _email = email;
+  }
+
+  /// Clear the sticky email so it stops attaching to future events.
+  static Future<void> clearEmail() async {
+    _email = null;
   }
 
   /// Set user-level properties.
@@ -206,6 +223,9 @@ class ReflectMethodChannel {
   /// GDPR — delete all user data.
   static Future<bool> deleteUserData() async {
     final result = await _channel.invokeMethod<bool>('deleteUserData');
+    // GDPR hygiene: drop the sticky email so a deleted user's address can't
+    // ride on any subsequent event (native clears its own identity state).
+    _email = null;
     return result ?? false;
   }
 
