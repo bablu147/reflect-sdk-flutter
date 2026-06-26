@@ -18,13 +18,51 @@ class ReflectConfig {
   /// If true, SDK won't collect IDFA/GAID until setAdvertisingConsent(true).
   final bool requireAdvertisingConsent;
 
+  /// "production" (default) or "sandbox". Sandbox events are excluded from
+  /// billing/revenue server-side — use it for QA/test builds.
+  final String? environment;
+
+  /// Mark the app as child-directed (COPPA). Sets the `ff_coppa` flag on every
+  /// event so the server can apply child-privacy handling.
+  final bool coppaCompliant;
+
+  /// China-market only (Android): collect IMEI/MEID. OPT-IN. Requires the host
+  /// app to add the `READ_PHONE_STATE` permission and is blocked by the OS on
+  /// Android 10+ for normal apps. Privacy-sensitive — leave false unless you
+  /// ship to Chinese stores and have declared it. Adjust parity: AdjustImei.
+  final bool collectImei;
+
+  /// China-market only (Android): collect OAID via the MSA SDK. OPT-IN.
+  /// No-ops unless the `com.bun.miitmdid` SDK is bundled by the host app.
+  /// Adjust parity: AdjustOaid.
+  final bool collectOaid;
+
+  /// Optional app secret used to HMAC-sign attribution lookups
+  /// (`/attribution/check`), mirroring the Unity SDK. WITHOUT it, install
+  /// attribution can't be surfaced back to the app via [Reflect.onAttributionChanged]
+  /// / [Reflect.getAttribution] (deferred deep links still work). Treat as a
+  /// secret — never commit it to source control.
+  final String? signingSecret;
+
   const ReflectConfig({
     required this.appKey,
     this.companyKey,
     this.baseUrl,
     this.debug,
     this.requireAdvertisingConsent = false,
+    this.environment,
+    this.coppaCompliant = false,
+    this.collectImei = false,
+    this.collectOaid = false,
+    this.signingSecret,
+    this.initialConsent,
   });
+
+  /// Consent state to apply to the FIRST events (app_install / app_open) before
+  /// `setConsent` can run — "granted" | "denied". When "denied", the SDK does
+  /// not collect android_id / app_set_id / idfv / ad-id on those events. Use it
+  /// for CMP-gated apps that default to denied. Defaults to "granted".
+  final String? initialConsent;
 
   Map<String, dynamic> toJson() => {
         'appKey': appKey,
@@ -32,6 +70,12 @@ class ReflectConfig {
         'baseUrl': baseUrl,
         'debug': debug,
         'requireAdvertisingConsent': requireAdvertisingConsent,
+        'environment': environment,
+        'coppaCompliant': coppaCompliant,
+        'collectImei': collectImei,
+        'collectOaid': collectOaid,
+        'signingSecret': signingSecret,
+        'initialConsent': initialConsent,
       };
 }
 
@@ -76,6 +120,22 @@ class PurchaseParams {
   final String currency;
   final String? transactionId;
   final String? receiptData;
+
+  /// Google Play purchase token (required for Play server-side verification).
+  final String? purchaseToken;
+
+  /// Google Play order id / App Store original transaction id.
+  final String? orderId;
+
+  /// Play purchase signature / receipt signature.
+  final String? signature;
+
+  /// App Store sales region (price region) — needed for correct FX of revenue.
+  final String? salesRegion;
+
+  /// Stable id to deduplicate retries of the same logical purchase server-side.
+  final String? deduplicationId;
+
   final Map<String, dynamic>? extraProperties;
 
   const PurchaseParams({
@@ -84,6 +144,11 @@ class PurchaseParams {
     required this.currency,
     this.transactionId,
     this.receiptData,
+    this.purchaseToken,
+    this.orderId,
+    this.signature,
+    this.salesRegion,
+    this.deduplicationId,
     this.extraProperties,
   });
 
@@ -93,6 +158,11 @@ class PurchaseParams {
         'currency': currency,
         'transactionId': transactionId,
         'receiptData': receiptData,
+        'purchaseToken': purchaseToken,
+        'orderId': orderId,
+        'signature': signature,
+        'salesRegion': salesRegion,
+        'deduplicationId': deduplicationId,
         'extraProperties': extraProperties,
       };
 }
@@ -105,6 +175,11 @@ class SubscriptionParams {
   final String? transactionId;
   final bool isTrial;
   final String? receiptData;
+  final String? purchaseToken;
+  final String? orderId;
+  final String? signature;
+  final String? salesRegion;
+  final String? deduplicationId;
   final Map<String, dynamic>? extraProperties;
 
   const SubscriptionParams({
@@ -114,6 +189,11 @@ class SubscriptionParams {
     this.transactionId,
     this.isTrial = false,
     this.receiptData,
+    this.purchaseToken,
+    this.orderId,
+    this.signature,
+    this.salesRegion,
+    this.deduplicationId,
     this.extraProperties,
   });
 
@@ -124,7 +204,44 @@ class SubscriptionParams {
         'transactionId': transactionId,
         'isTrial': isTrial,
         'receiptData': receiptData,
+        'purchaseToken': purchaseToken,
+        'orderId': orderId,
+        'signature': signature,
+        'salesRegion': salesRegion,
+        'deduplicationId': deduplicationId,
         'extraProperties': extraProperties,
+      };
+}
+
+/// Ad-revenue (mediation) parameters — fires an `_ad_impression` event.
+class AdRevenueParams {
+  /// Mediation source, e.g. "applovin_max", "admob", "ironsource".
+  final String source;
+  final double revenue;
+  final String currency;
+  final String? adNetwork;
+  final String? adUnit;
+  final String? adPlacement;
+  final int? impressions;
+
+  const AdRevenueParams({
+    required this.source,
+    required this.revenue,
+    required this.currency,
+    this.adNetwork,
+    this.adUnit,
+    this.adPlacement,
+    this.impressions,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'source': source,
+        'revenue': revenue,
+        'currency': currency,
+        'adNetwork': adNetwork,
+        'adUnit': adUnit,
+        'adPlacement': adPlacement,
+        'impressions': impressions,
       };
 }
 

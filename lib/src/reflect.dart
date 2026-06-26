@@ -32,6 +32,11 @@ class Reflect {
   static Future<void> trackSubscription(SubscriptionParams params) =>
       ReflectMethodChannel.trackSubscription(params);
 
+  /// Track mediated ad revenue (AppLovin MAX / ironSource / AdMob, etc.).
+  /// Fires an `_ad_impression` event that feeds the ad-revenue / eCPM reports.
+  static Future<void> trackAdRevenue(AdRevenueParams params) =>
+      ReflectMethodChannel.trackAdRevenue(params);
+
   /// Set the user ID for cross-device attribution.
   static Future<void> setUserId(String userId) =>
       ReflectMethodChannel.setUserId(userId);
@@ -79,6 +84,14 @@ class Reflect {
   static Future<void> setAdvertisingConsent(bool granted) =>
       ReflectMethodChannel.setAdvertisingConsent(granted);
 
+  /// Set a customer-owned device identifier (attached as `external_device_id`).
+  static Future<void> setExternalDeviceId(String externalDeviceId) =>
+      ReflectMethodChannel.setExternalDeviceId(externalDeviceId);
+
+  /// Opt the user in/out of partner data sharing (`third_party_sharing`).
+  static Future<void> setThirdPartySharing(bool enabled) =>
+      ReflectMethodChannel.setThirdPartySharing(enabled);
+
   /// Request iOS App Tracking Transparency (ATT) permission.
   /// Returns status: "authorized", "denied", "restricted",
   /// "not_determined", or "unavailable" (on Android).
@@ -109,9 +122,16 @@ class Reflect {
   static Future<DeepLinkData?> getInitialDeepLink() =>
       ReflectMethodChannel.getInitialDeepLink();
 
-  /// Stream of deep link events received while the app is running.
+  /// Stream of deep link events received while the app is running (direct +
+  /// server-resolved deferred deep links, the latter with `isDeferred = true`).
   static Stream<DeepLinkData> get onDeepLink =>
       ReflectMethodChannel.onDeepLink;
+
+  /// Stream that fires when the server resolves or changes this install's
+  /// attribution (network / campaign / click). Requires
+  /// `ReflectConfig.signingSecret`. Mirrors the Unity SDK's OnAttributionUpdated.
+  static Stream<AttributionData> get onAttributionChanged =>
+      ReflectMethodChannel.onAttributionChanged;
 
   /// Request GDPR deletion of all user data. Clears local state
   /// and sends a deletion request to the server.

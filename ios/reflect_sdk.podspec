@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'reflect_sdk'
-  s.version          = '1.2.0'
+  s.version          = '1.6.0'
   s.summary          = 'Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking, and SKAN.'
   s.description      = <<-DESC
 Reflect SDK Flutter plugin for iOS. Provides mobile attribution, event tracking,
@@ -27,7 +27,9 @@ deep linking, and SKAN conversion value management.
   s.dependency 'Flutter'
 
   s.frameworks = 'UIKit', 'AdSupport', 'StoreKit'
-  s.weak_frameworks = 'AppTrackingTransparency', 'AdAttributionKit'
+  # AdServices: Apple Search Ads attribution token (iOS 14.3+), the iOS analog
+  # of the Android Play Install Referrer. Weak-linked so older OSes are fine.
+  s.weak_frameworks = 'AppTrackingTransparency', 'AdAttributionKit', 'AdServices'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
