@@ -1,7 +1,59 @@
 # reflect_sdk
 
 Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking,
-and SKAN support for iOS and Android.
+and SKAdNetwork / AdAttributionKit support for iOS and Android.
+
+**Architecture (v1.7):** a thin Dart + native bridge over the **shared `ReflectCore`
+engine** — the exact same Kotlin (`reflect-android`) and Swift (`reflect-ios`) native
+core the Reflect React Native and Unity SDKs use. All SDK logic (sessions, durable
+on-disk queue, **HMAC-signed ingest**, batching, response-driven retry, client-side
+dedup, device signals, deferred deep links, attribution, SKAN, ATT/consent) lives in
+the core; the Dart layer only forwards each call over a method channel to
+`core.handle(...)`. (1.6.0 and earlier were a standalone Dart + native
+re-implementation that posted **unsigned** events — 1.7.0 is a native rewrite onto
+the shared core; the public Dart API stays backward-compatible and gains new methods.)
+
+## What's new in 1.7.0
+
+**Rebuilt onto the shared `ReflectCore`.** The plugin is now a thin wrapper with the
+same transport, signing, queue, and attribution logic as the Reflect React Native and
+Unity SDKs:
+
+- **HMAC-signed ingest.** When a `signingSecret` is configured, every batch is
+  HMAC-SHA256 signed (`X-Reflect-Signature` / `X-Reflect-App-Key` /
+  `X-Reflect-Signature-Version`) and posted to the authenticated `/event` endpoint;
+  without a secret it falls back to the unsigned `/event/batch`. The HTTP transport
+  now lives entirely in the native core — the Dart layer no longer posts events
+  itself. (Previously the SDK always posted unsigned.)
+- **Shared native core, versioned.** Android resolves the core from JitPack
+  (`com.github.bablu147:reflect-android:1.0.0`); iOS from the `ReflectCore` pod
+  (`~> 1.0`). Inside the Reflect monorepo both build from `../../reflect-android` and
+  `../../reflect-ios` source — no publish step. See
+  [How the native core is distributed](#how-the-native-core-is-distributed).
+- **Expanded API surface.** Running on the shared core, the SDK gains these methods in
+  addition to the existing track / consent / deep-link API:
+  - **Purchases & revenue:** `verifyPurchase`, `verifyAndTrackPurchase`,
+    `trackAdRevenue`
+  - **Identity & properties:** `setUserId` / `clearUserId`, `setUserProperties`,
+    `setGlobalProperty` / `unsetGlobalProperty` / `clearGlobalProperties`
+  - **Partner params & sharing:** `setPartnerParameter` / `unsetPartnerParameter` /
+    `clearPartnerParameters`, `setPartnerSharing`
+  - **Consent & privacy:** `setAdvertisingConsent`, `getConsent`, `setAudience`,
+    `setExternalDeviceId`, `requestIosTracking` (ATT)
+  - **Attribution & deep links:** `getInstallUuid`, `getAttributionWithTimeout`,
+    `getInitialDeepLink`, `resolveDeepLink`, `handleDeepLink`, `getLastDeepLink`
+  - **iOS SKAN:** `updateConversionValue`
+  - **Push & integrity:** `setPushToken`, `setIntegrityToken`
+  - **Lifecycle & ops:** `setEnabled` / `isEnabled`, `setOfflineMode`, `flush`,
+    `debugSnapshot` (+ the `ReflectDebugOverlay` widget), and the synchronous
+    `sdkVersion` / `isInitialized` getters
+- **Upgrade-safe.** The `install_uuid` is preserved across the rebuild (the core reads
+  the same storage key the pre-1.7 plugin used), so upgrades are not counted as
+  reinstalls.
+
+Existing integrations keep working — rebuild the app and the shared-core architecture
+and signed transport apply automatically. The runtime `sdk_version` is now
+`flutter-1.7.0`.
 
 ## What's new in 1.6.0
 
@@ -76,8 +128,8 @@ guarantees with a durable, persistent event queue:
 
 ## What's new in 1.3.0
 
-This release brings the Flutter SDK up to the data-collection level of the
-Reflect Unity SDK (v2.2.0) — the parity target measured against Adjust's SDK:
+This release brought the Flutter SDK up to the data-collection level of the Reflect
+Unity SDK — the parity target measured against Adjust's SDK:
 
 - **First-open install tracking.** The SDK now fires `app_install` on the first
   launch (in addition to `app_open`), so installs appear in the dashboard and
@@ -104,7 +156,9 @@ Reflect Unity SDK (v2.2.0) — the parity target measured against Adjust's SDK:
   and `ReflectConfig(coppaCompliant: true)` for child-directed apps.
 - **Consent + push fixes** — `setConsent()` and `registerPushToken()` are now
   handled natively (they previously threw `MissingPluginException`).
-- The SDK posts to the canonical unsigned `/event/batch` endpoint directly.
+- Events are sent by the shared native core — HMAC-signed to `/event` when a
+  `signingSecret` is set, otherwise to the unsigned `/event/batch`. *(As of the
+  1.7.0 shared-core rebuild; 1.3.0 originally posted unsigned only.)*
 
 - **China-market IDs (opt-in, Android)** — `ReflectConfig(collectImei: true)` and
   `collectOaid: true` collect IMEI/MEID (Adjust's `AdjustImei`) and OAID via the
@@ -114,7 +168,7 @@ Reflect Unity SDK (v2.2.0) — the parity target measured against Adjust's SDK:
   SDK is bundled. Only enable these if you ship to Chinese stores and have declared
   the collection.
 
-> Data-collection parity vs Adjust's Flutter SDK is now at the same level as the
+> Data-collection parity vs Adjust's Flutter SDK is at the same level as the
 > Reflect Unity SDK (including opt-in China IDs). The only remaining Adjust-only
 > signals are niche multi-store/preinstall referrer sources and a few telemetry
 > counters.
@@ -125,16 +179,40 @@ flows automatically. To mark a build as test traffic, pass
 
 ## Install
 
-Add the dependency to your `pubspec.yaml`:
+Add the dependency to your `pubspec.yaml`, pinned to a release tag:
 
 ```yaml
 dependencies:
   reflect_sdk:
     git:
       url: https://github.com/bablu147/reflect-sdk-flutter
+      ref: v1.7.0
 ```
 
-Then run `flutter pub get`.
+Then run `flutter pub get`. Because the plugin pulls its native core as a **versioned
+dependency**, a consumer app needs two one-time additions so the published cores
+resolve:
+
+- **Android** — add the JitPack repo so `com.github.bablu147:reflect-android`
+  resolves, in your app's `android/settings.gradle`:
+
+  ```gradle
+  dependencyResolutionManagement {
+      repositories {
+          maven { url 'https://jitpack.io' }   // for com.github.bablu147:reflect-android
+      }
+  }
+  ```
+
+  The AAR brings its transitive deps (Play Install Referrer, App Set ID,
+  ads-identifier) and R8 consumer rules automatically.
+
+- **iOS** — `cd ios && pod install`. If the `ReflectCore` pod is on CocoaPods trunk
+  this just works; if not yet published to trunk, add the source to your `ios/Podfile`:
+
+  ```ruby
+  pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => '1.0.0'
+  ```
 
 ## Quick start
 
@@ -182,6 +260,26 @@ Important details:
   precedence over the sticky value for that single event.
 - **GDPR.** `deleteUserData()` clears the sticky email along with other local
   identity state.
+
+## How the native core is distributed
+
+The SDK is a thin wrapper over the shared native engine, published from its own
+public repos — the core is never copied into this SDK:
+
+- **Android** → `com.github.bablu147:reflect-android` via **JitPack**
+- **iOS** → the **`ReflectCore`** pod (source: `github.com/bablu147/reflect-ios`)
+
+The Android build is **dual-mode**: inside the Reflect monorepo it compiles the core
+from `../../reflect-android` source (instant, no publish step); as an installed
+package it pulls the published JitPack AAR. The switch is automatic — the build
+checks whether the core source directory exists (`coreSrcDir.exists()`), so there's
+nothing to configure. The iOS podspec declares `ReflectCore` as a pod dependency; the
+monorepo example overrides it with a local `:path` pod so it builds from `reflect-ios`
+source.
+
+The same core version (`1.0.0`) backs the Flutter, React Native, and Unity SDKs.
+Releasing a new core means tagging `reflect-android` + `reflect-ios` and bumping the
+version in each SDK's build files — **no copying**; every SDK references the version.
 
 ## License
 

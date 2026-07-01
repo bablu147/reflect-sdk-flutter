@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'reflect_sdk'
-  s.version          = '1.6.0'
+  s.version          = '1.7.0'
   s.summary          = 'Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking, and SKAN.'
   s.description      = <<-DESC
 Reflect SDK Flutter plugin for iOS. Provides mobile attribution, event tracking,
