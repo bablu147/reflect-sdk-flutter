@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'reflect_sdk'
-  s.version          = '1.0.0'
+  s.version          = '1.6.0'
   s.summary          = 'Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking, and SKAN.'
   s.description      = <<-DESC
 Reflect SDK Flutter plugin for iOS. Provides mobile attribution, event tracking,
@@ -12,13 +12,29 @@ deep linking, and SKAN conversion value management.
   s.source           = { :path => '.' }
   s.source_files     = 'Classes/**/*'
 
+  # Apple Privacy Manifest — required by App Store since 1 May 2024.
+  # Declares data collected by this SDK (IDFA / IDFV / install_uuid,
+  # product interaction, purchase history, server-inferred coarse location)
+  # plus required-reason-code declarations (UserDefaults CA92.1, FileTimestamp
+  # C617.1). See Classes/PrivacyInfo.xcprivacy for the manifest content.
+  s.resource_bundles = {
+    'ReflectFlutter' => ['Classes/PrivacyInfo.xcprivacy']
+  }
+
   s.platform         = :ios, '13.0'
   s.swift_version    = '5.0'
 
   s.dependency 'Flutter'
+  # Shared, wrapper-agnostic native engine (all SDK logic lives here), published from
+  # github.com/bablu147/reflect-ios. Monorepo dev resolves it via a local-path pod in
+  # the example Podfile; a published consumer gets it from CocoaPods trunk (or a
+  # Podfile :git line). Also consumed by the Unity + RN wrappers.
+  s.dependency 'ReflectCore', '~> 1.0'
 
   s.frameworks = 'UIKit', 'AdSupport', 'StoreKit'
-  s.weak_frameworks = 'AppTrackingTransparency', 'AdAttributionKit'
+  # AdServices: Apple Search Ads attribution token (iOS 14.3+), the iOS analog
+  # of the Android Play Install Referrer. Weak-linked so older OSes are fine.
+  s.weak_frameworks = 'AppTrackingTransparency', 'AdAttributionKit', 'AdServices'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

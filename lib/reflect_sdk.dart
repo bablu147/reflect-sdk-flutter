@@ -15,3 +15,5 @@ export 'src/types.dart';
 export 'src/reflect.dart';
 export 'src/standard_events.dart';
 export 'src/event_validator.dart';
+export 'src/integrations.dart';
+export 'src/debug_overlay.dart';
