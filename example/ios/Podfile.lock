@@ -1,0 +1,28 @@
+PODS:
+  - Flutter (1.0.0)
+  - reflect_sdk (1.6.0):
+    - Flutter
+    - ReflectCore (~> 1.0)
+  - ReflectCore (1.0.0)
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - reflect_sdk (from `.symlinks/plugins/reflect_sdk/ios`)
+  - ReflectCore (from `../../../reflect-ios`)
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  reflect_sdk:
+    :path: ".symlinks/plugins/reflect_sdk/ios"
+  ReflectCore:
+    :path: "../../../reflect-ios"
+
+SPEC CHECKSUMS:
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  reflect_sdk: 71e4ed85b52f3dc4492a51e2f804bcf27c0fbd31
+  ReflectCore: 1b4dd636d2412808131bc25f0a1ffc3907440d3b
+
+PODFILE CHECKSUM: be189b7b7acb627b2ce81197a7afc9b188defa4f
+
+COCOAPODS: 1.16.2

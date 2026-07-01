@@ -110,7 +110,7 @@ class Reflect {
   static Future<void> clearPartnerParameters() =>
       ReflectMethodChannel.clearPartnerParameters();
 
-  /// The SDK version string, e.g. "flutter-1.6.0" (synchronous).
+  /// The SDK version string, e.g. "flutter-1.7.0" (synchronous).
   static String get sdkVersion => ReflectMethodChannel.sdkVersion;
 
   /// Whether [initialize] has completed (synchronous).
