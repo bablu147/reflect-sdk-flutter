@@ -18,6 +18,11 @@ class ReflectConfig {
   /// If true, SDK won't collect IDFA/GAID until setAdvertisingConsent(true).
   final bool requireAdvertisingConsent;
 
+  /// Fail-closed GDPR posture: when true and no consent is stored yet, the SDK
+  /// starts in the "denied" state — events are HELD on-device and nothing is
+  /// transmitted until [Reflect.setConsent](true). Default false (open).
+  final bool requireConsent;
+
   /// "production" (default) or "sandbox". Sandbox events are excluded from
   /// billing/revenue server-side — use it for QA/test builds.
   final String? environment;
@@ -30,6 +35,15 @@ class ReflectConfig {
   /// app to add the `READ_PHONE_STATE` permission and is blocked by the OS on
   /// Android 10+ for normal apps. Privacy-sensitive — leave false unless you
   /// ship to Chinese stores and have declared it. Adjust parity: AdjustImei.
+  /// New-session inactivity threshold in seconds (default 1800 = 30 min). A
+  /// foreground after a longer background starts a fresh session.
+  final int? sessionThresholdSeconds;
+
+  /// Opt in to LinkMe: read the clipboard ONCE on first launch and, if it holds
+  /// an http(s) URL, route it as a deferred deep link (improves deferred match).
+  /// Off by default — clipboard reads trigger an OS paste notification.
+  final bool linkMeEnabled;
+
   final bool collectImei;
 
   /// China-market only (Android): collect OAID via the MSA SDK. OPT-IN.
@@ -37,12 +51,51 @@ class ReflectConfig {
   /// Adjust parity: AdjustOaid.
   final bool collectOaid;
 
-  /// Optional app secret used to HMAC-sign attribution lookups
-  /// (`/attribution/check`), mirroring the Unity SDK. WITHOUT it, install
-  /// attribution can't be surfaced back to the app via [Reflect.onAttributionChanged]
-  /// / [Reflect.getAttribution] (deferred deep links still work). Treat as a
-  /// secret — never commit it to source control.
+  /// Optional app secret (the app's `hmac_secret`). When set, the SDK HMAC-signs
+  /// every event batch and posts to the AUTHENTICATED `/event` endpoint (matching
+  /// the Unity SDK), and signs attribution lookups (`/attribution/check`). WITHOUT
+  /// it, events post unsigned to `/event/batch` and install attribution can't be
+  /// surfaced back via [Reflect.onAttributionChanged] / [Reflect.getAttribution]
+  /// (deferred deep links still work). Treat as a secret — never commit it.
   final String? signingSecret;
+
+  /// Automatically capture uncaught Dart/Flutter errors as a `_crash` event
+  /// (mirrors the Unity SDK). Default: true. Chains any existing error handler.
+  final bool captureCrashes;
+
+  /// Max events per HTTP request (Unity BatchSize, default 50). Omit → 50.
+  final int? batchSize;
+
+  /// Max events held on-device before the oldest are dropped (default 1000).
+  final int? maxQueueSize;
+
+  /// Backstop (seconds) after which `app_install` fires even if device/referrer
+  /// collection stalls (Unity default 5). Omit → the platform default.
+  final int? installEventTimeoutSeconds;
+
+  /// Periodic-flush cadence in seconds (Unity default 30). A backstop that drains
+  /// the queue even with no new events; the SDK still flushes on enqueue + reconnect.
+  final int? flushIntervalSeconds;
+
+  /// Auto-resolve a deferred deep link on first launch (default true). Set false
+  /// to skip the first-launch `/deeplink/resolve` round-trip.
+  final bool? autoResolveDeferredDeepLink;
+
+  /// iOS only: auto-arm SKAdNetwork (register + conversion-value 0) on first
+  /// launch (default true). No-op on Android.
+  final bool? autoRegisterSkan;
+
+  /// iOS only: automatically present the ATT prompt on launch (default false —
+  /// the host app normally controls prompt timing). No-op on Android.
+  final bool? autoRequestIosTracking;
+
+  /// Auto-fire `app_open` + session_start/end tracking (default true). Set false
+  /// to take manual control of session/open events. `app_install` still fires.
+  final bool? autoSessionTracking;
+
+  /// Size of the client-side LRU window that suppresses duplicate events by their
+  /// `deduplicationId` before they're queued (Unity default 10). 0 disables.
+  final int? eventDeduplicationIdsMaxSize;
 
   const ReflectConfig({
     required this.appKey,
@@ -50,12 +103,25 @@ class ReflectConfig {
     this.baseUrl,
     this.debug,
     this.requireAdvertisingConsent = false,
+    this.requireConsent = false,
     this.environment,
     this.coppaCompliant = false,
     this.collectImei = false,
     this.collectOaid = false,
+    this.linkMeEnabled = false,
+    this.sessionThresholdSeconds,
     this.signingSecret,
+    this.captureCrashes = true,
     this.initialConsent,
+    this.batchSize,
+    this.maxQueueSize,
+    this.installEventTimeoutSeconds,
+    this.flushIntervalSeconds,
+    this.autoResolveDeferredDeepLink,
+    this.autoRegisterSkan,
+    this.autoRequestIosTracking,
+    this.autoSessionTracking,
+    this.eventDeduplicationIdsMaxSize,
   });
 
   /// Consent state to apply to the FIRST events (app_install / app_open) before
@@ -70,12 +136,31 @@ class ReflectConfig {
         'baseUrl': baseUrl,
         'debug': debug,
         'requireAdvertisingConsent': requireAdvertisingConsent,
+        'requireConsent': requireConsent,
         'environment': environment,
         'coppaCompliant': coppaCompliant,
+        'linkMeEnabled': linkMeEnabled,
+        if (sessionThresholdSeconds != null)
+          'sessionThresholdSeconds': sessionThresholdSeconds,
         'collectImei': collectImei,
         'collectOaid': collectOaid,
         'signingSecret': signingSecret,
         'initialConsent': initialConsent,
+        if (batchSize != null) 'batchSize': batchSize,
+        if (maxQueueSize != null) 'maxQueueSize': maxQueueSize,
+        if (installEventTimeoutSeconds != null)
+          'installEventTimeoutSeconds': installEventTimeoutSeconds,
+        if (flushIntervalSeconds != null)
+          'flushIntervalSeconds': flushIntervalSeconds,
+        if (autoResolveDeferredDeepLink != null)
+          'autoResolveDeferredDeepLink': autoResolveDeferredDeepLink,
+        if (autoSessionTracking != null)
+          'autoSessionTracking': autoSessionTracking,
+        if (autoRegisterSkan != null) 'autoRegisterSkan': autoRegisterSkan,
+        if (autoRequestIosTracking != null)
+          'autoRequestIosTracking': autoRequestIosTracking,
+        if (eventDeduplicationIdsMaxSize != null)
+          'eventDeduplicationIdsMaxSize': eventDeduplicationIdsMaxSize,
       };
 }
 
@@ -224,6 +309,13 @@ class AdRevenueParams {
   final String? adPlacement;
   final int? impressions;
 
+  /// Ad format / type, e.g. "banner", "interstitial", "rewarded" (Unity parity).
+  final String? adFormat;
+
+  /// Revenue precision as reported by the mediation SDK, e.g. "exact",
+  /// "estimated", "publisher_defined", "undefined" (Unity parity).
+  final String? precision;
+
   const AdRevenueParams({
     required this.source,
     required this.revenue,
@@ -232,6 +324,8 @@ class AdRevenueParams {
     this.adUnit,
     this.adPlacement,
     this.impressions,
+    this.adFormat,
+    this.precision,
   });
 
   Map<String, dynamic> toJson() => {
@@ -242,6 +336,8 @@ class AdRevenueParams {
         'adUnit': adUnit,
         'adPlacement': adPlacement,
         'impressions': impressions,
+        'adFormat': adFormat,
+        'precision': precision,
       };
 }
 
@@ -266,12 +362,15 @@ class DeepLinkData {
   });
 
   factory DeepLinkData.fromJson(Map<String, dynamic> json) {
+    // Platform channels deliver nested maps as Map<Object?, Object?>, not
+    // Map<String, dynamic> — convert defensively rather than hard-casting.
+    final rawParams = json['params'];
     return DeepLinkData(
       url: json['url'] as String? ?? '',
       path: json['path'] as String?,
-      params: (json['params'] as Map<String, dynamic>?)
-              ?.map((k, v) => MapEntry(k, v.toString())) ??
-          {},
+      params: rawParams is Map
+          ? rawParams.map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''))
+          : const {},
       clickId: json['clickId'] as String?,
       campaign: json['campaign'] as String?,
       partner: json['partner'] as String?,
@@ -297,6 +396,53 @@ class ConversionValueResult {
       success: json['success'] as bool? ?? false,
       error: json['error'] as String?,
       method: json['method'] as String?,
+    );
+  }
+}
+
+/// Outcome of a server-side purchase receipt verification (Unity parity:
+/// ReflectVerificationStatus — Unknown=0, Verified=1, NotVerified=2, Failed=3).
+enum ReflectVerificationStatus { unknown, verified, notVerified, failed }
+
+extension ReflectVerificationStatusName on ReflectVerificationStatus {
+  /// The capitalized Unity enum name, used to stamp the `verification_status`
+  /// prop on the tracked purchase (matches Unity exactly).
+  String get unityName {
+    switch (this) {
+      case ReflectVerificationStatus.verified:
+        return 'Verified';
+      case ReflectVerificationStatus.notVerified:
+        return 'NotVerified';
+      case ReflectVerificationStatus.failed:
+        return 'Failed';
+      case ReflectVerificationStatus.unknown:
+        return 'Unknown';
+    }
+  }
+}
+
+/// Result of [Reflect.verifyPurchase] / [Reflect.verifyAndTrackPurchase].
+/// Mirrors Unity's ReflectVerificationResult (Status / Code / Message).
+class ReflectVerificationResult {
+  final ReflectVerificationStatus status;
+  final int code;
+  final String message;
+
+  const ReflectVerificationResult(this.status, this.code, this.message);
+
+  factory ReflectVerificationResult.fromMap(Map<dynamic, dynamic> m) {
+    final s = m['status'] as String?;
+    final status = s == 'verified'
+        ? ReflectVerificationStatus.verified
+        : s == 'not_verified'
+            ? ReflectVerificationStatus.notVerified
+            : s == 'failed'
+                ? ReflectVerificationStatus.failed
+                : ReflectVerificationStatus.unknown;
+    return ReflectVerificationResult(
+      status,
+      (m['code'] as num?)?.toInt() ?? 0,
+      (m['message'] as String?) ?? '',
     );
   }
 }

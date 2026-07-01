@@ -5,4 +5,26 @@
     <!-- AD_ID (GAID) — auto-merged into the host app. Apps targeting children
          must REMOVE this with tools:node="remove"; see README. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+    <!-- Huawei AppGallery common-data referrer provider permission. -->
+    <uses-permission android:name="com.huawei.appmarket.service.commondata.permission.GET_COMMON_DATA" />
+
+    <!-- Package visibility (Android 11+) for the non-Play store install-referrer
+         content providers. Without these, contentResolver.query()/.call() silently
+         returns null and Meta/Samsung/Xiaomi/Vivo/Huawei installs fall back to
+         organic. Mirrors Adjust's per-store referrer plugins. -->
+    <queries>
+        <provider android:authorities="com.facebook.katana.provider.InstallReferrerProvider" />
+        <provider android:authorities="com.instagram.android.provider.InstallReferrerProvider" />
+        <provider android:authorities="com.sec.android.app.samsungapps.installreferrer" />
+        <provider android:authorities="com.xiaomi.market.installreferrer" />
+        <provider android:authorities="com.vivo.appstore.provider.referrer" />
+        <provider android:authorities="com.huawei.appmarket.commondata" />
+        <!-- Reflect OEM-preinstall provider (dormant until an OEM provisions it). -->
+        <provider android:authorities="com.reflect.preinstall" />
+        <!-- GMS advertising-id service — for the direct-binder GAID path
+             (gaid_source="service") to be visible on Android 11+. -->
+        <intent>
+            <action android:name="com.google.android.gms.ads.identifier.service.START" />
+        </intent>
+    </queries>
 </manifest>
