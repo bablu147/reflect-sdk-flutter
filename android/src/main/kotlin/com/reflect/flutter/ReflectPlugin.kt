@@ -44,11 +44,11 @@ class ReflectPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
         core.setListener(object : ReflectListener {
             override fun onDeepLink(data: Any) {
                 val s = deepLinkSink
-                if (s != null) s.success(data) else pendingDeepLink = data
+                if (s != null) s.success(data) else pendingDeepLink = retainedDeepLink(data)
             }
             override fun onAttribution(data: Any) {
                 val s = attributionSink
-                if (s != null) s.success(data) else pendingAttribution = data
+                if (s != null) s.success(data) else pendingAttribution = retainedAttribution(data)
             }
         })
         channel = MethodChannel(binding.binaryMessenger, "com.reflect.sdk/channel")
@@ -113,5 +113,47 @@ class ReflectPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
         newIntentListener = null
         activityBinding = null
         core.detachActivity()
+    }
+
+    private fun retainedDeepLink(data: Any): Any? {
+        val source = data as? Map<*, *> ?: return null
+        val retained = HashMap<String, Any?>()
+        for ((key, value) in source) if (key is String) retained[key] = value
+        (retained["url"] as? String)?.let { retained["url"] = urlWithoutQueryOrFragment(it) }
+        (retained["path"] as? String)?.let { retained["path"] = urlWithoutQueryOrFragment(it) }
+        for (key in CLICK_CONTEXT_KEYS) retained.remove(key)
+        val params = retained["params"] as? Map<*, *>
+        val safeParams = HashMap<String, Any?>()
+        if (params != null) {
+            for ((key, value) in params) {
+                if (key is String && (key == "campaign" || key == "partner")) {
+                    safeParams[key] = value
+                }
+            }
+        }
+        retained["params"] = safeParams
+        return retained
+    }
+
+    private fun retainedAttribution(data: Any): Any? {
+        val source = data as? Map<*, *> ?: return null
+        val retained = HashMap<String, Any?>()
+        for ((key, value) in source) {
+            if (key is String && key !in CLICK_CONTEXT_KEYS) retained[key] = value
+        }
+        return retained
+    }
+
+    private fun urlWithoutQueryOrFragment(url: String): String {
+        val query = url.indexOf('?').takeIf { it >= 0 } ?: url.length
+        val fragment = url.indexOf('#').takeIf { it >= 0 } ?: url.length
+        return url.substring(0, minOf(query, fragment))
+    }
+
+    companion object {
+        private val CLICK_CONTEXT_KEYS = setOf(
+            "clickId", "click_id", "ext_click_id", "clickid",
+            "sub1", "sub2", "sub3", "sub4", "sub5",
+        )
     }
 }

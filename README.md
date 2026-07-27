@@ -19,10 +19,12 @@ the shared core; the public Dart API stays backward-compatible and gains new met
 same transport, signing, queue, and attribution logic as the Reflect React Native and
 Unity SDKs:
 
-- **HMAC-signed ingest.** When a `signingSecret` is configured, every batch is
+- **HMAC-signed ingest.** New/default mobile apps use server policy `shared_hmac`,
+  so `signingSecret` is required. When configured, every batch is
   HMAC-SHA256 signed (`X-Reflect-Signature` / `X-Reflect-App-Key` /
   `X-Reflect-Signature-Version`) and posted to the authenticated `/event` endpoint;
-  without a secret it falls back to the unsigned `/event/batch`. The HTTP transport
+  without a secret it falls back to the unsigned `/event/batch`, which is accepted
+  only for an app explicitly configured as `legacy_unsigned`. The HTTP transport
   now lives entirely in the native core — the Dart layer no longer posts events
   itself. (Previously the SDK always posted unsigned.)
 - **Shared native core, versioned.** Android resolves the core from JitPack
@@ -74,9 +76,10 @@ Adversarial-audit fixes — several silently lost data:
   country, which was blank for every install); `total_ram_mb` added.
 - **iOS correctness** — UIKit / ATT / IDFA are read on the main thread and cached
   (they were read off-thread in the background device builder).
-- **Consent** — `setConsent(true)` after a denial now re-enables ad-id; new
-  `ReflectConfig(initialConsent: 'denied')` suppresses `android_id`/`app_set_id`/
-  `idfv` on the very first events for CMP-gated apps.
+- **Consent** — denial erases queued measurement data and local identifiers and
+  drops new measurement events until `setConsent(true)`. The
+  `ReflectConfig(initialConsent: 'denied')` option applies that fail-closed gate
+  before first-open collection for CMP-gated apps.
 - Store purchase fields (`purchaseToken`/`orderId`/`signature`/`salesRegion`) +
   per-event `deduplicationId` added for server-side verification & dedup.
 
@@ -108,11 +111,11 @@ Reflect.onDeepLink.listen((d) { if (d.isDeferred) router.go(d.path!); });
 
 ## What's new in 1.4.0
 
-**Reliability: events are never lost.** The SDK now matches Adjust's transport
-guarantees with a durable, persistent event queue:
+**Reliability: accepted events survive transport failure.** While measurement is
+enabled and consent is granted, the SDK uses a durable, persistent event queue:
 
-- **On-disk queue.** Every event is written to disk *before* any network attempt
-  and removed only on a successful (2xx) send. App kill, crash, OOM, reboot, or a
+- **On-disk queue.** Every accepted event is written to disk *before* any network
+  attempt and removed only on a successful (2xx) send. App kill, crash, OOM, reboot, or a
   dead network no longer lose events — the queue is re-read and re-sent on the
   next launch. (Previously every send was fire-and-forget; a failed or
   interrupted request dropped the event silently — including the cold-start
@@ -123,6 +126,12 @@ guarantees with a durable, persistent event queue:
 - **Offline buffering + drain-on-reconnect.** Events queue while offline and
   flush automatically when connectivity returns (Android `ConnectivityManager` /
   iOS `NWPathMonitor`). `flush()` now forces an immediate drain.
+- **Privacy stops are destructive, not offline buffering.** Consent denial,
+  `setEnabled(false)`, and `deleteUserData()` erase queued measurement events;
+  new events are dropped while the corresponding privacy gate is closed.
+- A denial or disable requested before `initialize()` is folded into native
+  `initialConsent` / `initialEnabled`, so native automatic startup cannot race an
+  older persisted grant. Pre-init grant/re-enable does not clear native tombstones.
 - Retries replay the same `event_id`, so the server deduplicates — no
   double-counting.
 
@@ -179,19 +188,17 @@ flows automatically. To mark a build as test traffic, pass
 
 ## Install
 
-Add the dependency to your `pubspec.yaml`, pinned to a release tag:
+> **Release gate:** this privacy-fixed wrapper and native core are source
+> candidates. Existing Flutter tags still resolve native core `1.0.0`, which does
+> not contain the containment guarantees documented here. Do not use an existing
+> tag for the Phase-0 privacy release. Publish matching immutable Android/iOS core
+> artifacts, pin a new wrapper tag to them, and pass the clean-consumer matrix
+> before restoring a consumer install command. `dart pub publish --dry-run` is
+> additionally blocked until the repository owner supplies the approved root
+> `LICENSE` file; add `CHANGELOG.md` before publication as well.
 
-```yaml
-dependencies:
-  reflect_sdk:
-    git:
-      url: https://github.com/bablu147/reflect-sdk-flutter
-      ref: v1.7.0
-```
-
-Then run `flutter pub get`. Because the plugin pulls its native core as a **versioned
-dependency**, a consumer app needs two one-time additions so the published cores
-resolve:
+The monorepo example currently validates local source. Once the release gate is
+complete, consumers will also need the platform repositories for the versioned cores:
 
 - **Android** — add the JitPack repo so `com.github.bablu147:reflect-android`
   resolves, in your app's `android/settings.gradle`:
@@ -207,12 +214,8 @@ resolve:
   The AAR brings its transitive deps (Play Install Referrer, App Set ID,
   ads-identifier) and R8 consumer rules automatically.
 
-- **iOS** — `cd ios && pod install`. If the `ReflectCore` pod is on CocoaPods trunk
-  this just works; if not yet published to trunk, add the source to your `ios/Podfile`:
-
-  ```ruby
-  pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => '1.0.0'
-  ```
+- **iOS** — install the matching privacy-fixed `ReflectCore` artifact. Do not pin
+  the old `1.0.0` tag.
 
 ## Quick start
 
@@ -224,7 +227,10 @@ import 'package:reflect_sdk/reflect_sdk.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Reflect.initialize(ReflectConfig(appKey: 'YOUR_APP_KEY'));
+  await Reflect.initialize(ReflectConfig(
+    appKey: 'YOUR_APP_KEY',
+    signingSecret: 'YOUR_APP_HMAC_SECRET', // required for default/shared_hmac apps
+  ));
 
   // Track a named event with optional properties.
   Reflect.trackEvent('level_complete', properties: {'level': 5});
@@ -232,6 +238,11 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 ```
+
+Omit `signingSecret` only during a reviewed compatibility rollout for an app
+explicitly configured as `legacy_unsigned`; the default `shared_hmac` policy rejects
+unsigned traffic with `signature_required`. Inject the real value through ignored
+local/CI configuration and never commit it.
 
 ## Identify with email — `setEmail` / `clearEmail`
 
@@ -252,14 +263,16 @@ Important details:
 - **Pass the RAW email.** Do not hash, lowercase, or normalize it yourself —
   the server hashes the email on ingest. Sending it raw lets the server apply
   the correct normalization for CAPI matching.
-- **Consent-gated.** The email is attached to events **only when consent is not
-  denied**. After `Reflect.setConsent(false)`, the sticky email is omitted from
-  outgoing events until consent is granted again.
+- **Consent-gated and erased on withdrawal.** The email is accepted and attached
+  only while consent is granted. `Reflect.setConsent(false)` immediately erases
+  the Dart-side value, including when the native bridge rejects; set the email
+  again after a later grant if the user still wants it associated.
 - **Sticky.** Once set, the email rides on every subsequent event as `email`
-  until you call `clearEmail()`. A per-event `properties['email']` takes
-  precedence over the sticky value for that single event.
+  until you call `clearEmail()`, withdraw consent, delete the user data, or replace
+  it. A per-event `properties['email']` takes precedence for that event.
 - **GDPR.** `deleteUserData()` clears the sticky email along with other local
-  identity state.
+  identity state. Its final cleanup is generation-fenced: an older deletion
+  completion cannot erase an email supplied after an explicit re-enable.
 
 ## How the native core is distributed
 
@@ -277,9 +290,9 @@ nothing to configure. The iOS podspec declares `ReflectCore` as a pod dependency
 monorepo example overrides it with a local `:path` pod so it builds from `reflect-ios`
 source.
 
-The same core version (`1.0.0`) backs the Flutter, React Native, and Unity SDKs.
-Releasing a new core means tagging `reflect-android` + `reflect-ios` and bumping the
-version in each SDK's build files — **no copying**; every SDK references the version.
+The currently published `1.0.0` core predates the Phase-0 privacy containment and is
+release-blocked. Releasing the source candidate means tagging matching Android/iOS
+cores and bumping every wrapper to that exact version — **no copying**.
 
 ## License
 
