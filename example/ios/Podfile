@@ -32,7 +32,7 @@ target 'Runner' do
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 
-  # Shared native engine — the reflect_sdk plugin depends on 'ReflectCore' (~> 1.0).
+  # Shared native engine — the reflect_sdk plugin depends on 'ReflectCore' (~> 1.1).
   # In the monorepo, resolve it via the local path (published consumers get it from
   # CocoaPods trunk, or a :git line pointing at github.com/bablu147/reflect-ios).
   pod 'ReflectCore', :path => '../../../reflect-ios'
