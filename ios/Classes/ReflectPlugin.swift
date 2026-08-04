@@ -61,10 +61,18 @@ public class ReflectPlugin: NSObject, FlutterPlugin, FlutterStreamHandler, Refle
     // MARK: - ReflectListener → EventChannels (core dispatches these on the main thread)
 
     public func onDeepLink(_ data: Any) {
-        if let s = deepLinkSink { s(data) } else { pendingDeepLink = data }
+        if let s = deepLinkSink {
+            s(data)
+        } else {
+            pendingDeepLink = retainedDeepLink(data)
+        }
     }
     public func onAttribution(_ data: Any) {
-        if let s = attributionHandler.sink { s(data) } else { attributionHandler.pending = data }
+        if let s = attributionHandler.sink {
+            s(data)
+        } else {
+            attributionHandler.pending = retainedAttribution(data)
+        }
     }
 
     // MARK: - deep-link EventChannel (StreamHandler)
@@ -100,16 +108,58 @@ public class ReflectPlugin: NSObject, FlutterPlugin, FlutterStreamHandler, Refle
         // Cold launch: stash the launch URL so getInitialDeepLink can return it
         // (the stream sink isn't connected this early).
         if let url = launchOptions?[.url] as? URL {
-            UserDefaults.standard.set(url.absoluteString, forKey: "reflect_launch_url")
+            UserDefaults.standard.set(
+                urlWithoutQueryOrFragment(url.absoluteString),
+                forKey: "reflect_launch_url"
+            )
         }
         if let acts = launchOptions?[.userActivityDictionary] as? [AnyHashable: Any] {
             for (_, v) in acts {
                 if let a = v as? NSUserActivity, a.activityType == NSUserActivityTypeBrowsingWeb,
                    let url = a.webpageURL {
-                    UserDefaults.standard.set(url.absoluteString, forKey: "reflect_launch_url")
+                    UserDefaults.standard.set(
+                        urlWithoutQueryOrFragment(url.absoluteString),
+                        forKey: "reflect_launch_url"
+                    )
                 }
             }
         }
         return true
+    }
+
+    private func retainedDeepLink(_ data: Any) -> [String: Any]? {
+        guard var retained = data as? [String: Any] else { return nil }
+        if let url = retained["url"] as? String {
+            retained["url"] = urlWithoutQueryOrFragment(url)
+        }
+        if let path = retained["path"] as? String {
+            retained["path"] = urlWithoutQueryOrFragment(path)
+        }
+        for key in clickContextKeys { retained.removeValue(forKey: key) }
+        if let params = retained["params"] as? [String: Any] {
+            retained["params"] = params.filter { $0.key == "campaign" || $0.key == "partner" }
+        } else {
+            retained["params"] = [String: Any]()
+        }
+        return retained
+    }
+
+    private func retainedAttribution(_ data: Any) -> [String: Any]? {
+        guard var retained = data as? [String: Any] else { return nil }
+        for key in clickContextKeys { retained.removeValue(forKey: key) }
+        return retained
+    }
+
+    private func urlWithoutQueryOrFragment(_ url: String) -> String {
+        let query = url.firstIndex(of: "?") ?? url.endIndex
+        let fragment = url.firstIndex(of: "#") ?? url.endIndex
+        return String(url[..<min(query, fragment)])
+    }
+
+    private var clickContextKeys: Set<String> {
+        [
+            "clickId", "click_id", "ext_click_id", "clickid",
+            "sub1", "sub2", "sub3", "sub4", "sub5",
+        ]
     }
 }

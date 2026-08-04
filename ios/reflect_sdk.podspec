@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'reflect_sdk'
-  s.version          = '1.7.0'
+  s.version          = '1.7.1'
   s.summary          = 'Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking, and SKAN.'
   s.description      = <<-DESC
 Reflect SDK Flutter plugin for iOS. Provides mobile attribution, event tracking,
@@ -29,7 +29,7 @@ deep linking, and SKAN conversion value management.
   # github.com/bablu147/reflect-ios. Monorepo dev resolves it via a local-path pod in
   # the example Podfile; a published consumer gets it from CocoaPods trunk (or a
   # Podfile :git line). Also consumed by the Unity + RN wrappers.
-  s.dependency 'ReflectCore', '~> 1.0'
+  s.dependency 'ReflectCore', '~> 1.1'
 
   s.frameworks = 'UIKit', 'AdSupport', 'StoreKit'
   # AdServices: Apple Search Ads attribution token (iOS 14.3+), the iOS analog

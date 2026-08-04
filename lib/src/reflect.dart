@@ -72,8 +72,9 @@ class Reflect {
   /// Clear the user ID (e.g., on logout).
   static Future<void> clearUserId() => ReflectMethodChannel.clearUserId();
 
-  /// Set the user's raw email, attached to future events as `email`
-  /// (omitted while consent is denied). The server hashes it — pass it raw.
+  /// Set the user's raw email, attached to future events as `email`. The value
+  /// is accepted only while consent is granted; withdrawing consent erases it,
+  /// so set it again after a later grant. The server hashes it — pass it raw.
   static Future<void> setEmail(String email) =>
       ReflectMethodChannel.setEmail(email);
 
@@ -116,8 +117,9 @@ class Reflect {
   /// Whether [initialize] has completed (synchronous).
   static bool get isInitialized => ReflectMethodChannel.isInitialized;
 
-  /// Whether measurement is currently enabled — false after [deleteUserData] or
-  /// `setEnabled(false)`. Reads native state, so it's async.
+  /// Whether the native enabled/suppression latch is open — false after
+  /// [deleteUserData] or `setEnabled(false)`. Consent is reported separately by
+  /// [getConsent], so this can remain true while consent is denied.
   static Future<bool> isEnabled() => ReflectMethodChannel.isEnabled();
 
   /// Tag the current install with audience labels for segmentation.
@@ -147,7 +149,8 @@ class Reflect {
   /// Per-partner third-party-sharing override — e.g. `setPartnerSharing('meta',
   /// 'share', false)`. Records a per-partner setting and fires a
   /// `_third_party_sharing` event carrying the full per-partner map.
-  static Future<void> setPartnerSharing(String partner, String key, Object value) =>
+  static Future<void> setPartnerSharing(
+          String partner, String key, Object value) =>
       ReflectMethodChannel.setPartnerSharing(partner, key, value);
 
   /// Request iOS App Tracking Transparency (ATT) permission.
@@ -183,10 +186,10 @@ class Reflect {
           success: false, error: 'fine_value_out_of_range'));
     }
     return ReflectMethodChannel.updateConversionValue(
-        fineValue,
-        coarseValue: coarseValue,
-        lockWindow: lockWindow,
-      );
+      fineValue,
+      coarseValue: coarseValue,
+      lockWindow: lockWindow,
+    );
   }
 
   /// Get the deep link that opened the app (if any).
@@ -209,8 +212,7 @@ class Reflect {
 
   /// Stream of deep link events received while the app is running (direct +
   /// server-resolved deferred deep links, the latter with `isDeferred = true`).
-  static Stream<DeepLinkData> get onDeepLink =>
-      ReflectMethodChannel.onDeepLink;
+  static Stream<DeepLinkData> get onDeepLink => ReflectMethodChannel.onDeepLink;
 
   /// Stream that fires when the server resolves or changes this install's
   /// attribution (network / campaign / click). Requires
@@ -220,8 +222,7 @@ class Reflect {
 
   /// Request GDPR deletion of all user data. Clears local state
   /// and sends a deletion request to the server.
-  static Future<bool> deleteUserData() =>
-      ReflectMethodChannel.deleteUserData();
+  static Future<bool> deleteUserData() => ReflectMethodChannel.deleteUserData();
 
   /// Register a push notification token with the Reflect server.
   ///

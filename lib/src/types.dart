@@ -19,8 +19,9 @@ class ReflectConfig {
   final bool requireAdvertisingConsent;
 
   /// Fail-closed GDPR posture: when true and no consent is stored yet, the SDK
-  /// starts in the "denied" state — events are HELD on-device and nothing is
-  /// transmitted until [Reflect.setConsent](true). Default false (open).
+  /// starts in the "denied" state. Measurement events are dropped rather than
+  /// queued, identifiers are not collected, and nothing is transmitted until
+  /// [Reflect.setConsent](true). Default false (open).
   final bool requireConsent;
 
   /// "production" (default) or "sandbox". Sandbox events are excluded from
@@ -51,10 +52,13 @@ class ReflectConfig {
   /// Adjust parity: AdjustOaid.
   final bool collectOaid;
 
-  /// Optional app secret (the app's `hmac_secret`). When set, the SDK HMAC-signs
+  /// App secret (the app's `hmac_secret`). Required for default/shared_hmac apps.
+  /// When set, the SDK HMAC-signs
   /// every event batch and posts to the AUTHENTICATED `/event` endpoint (matching
   /// the Unity SDK), and signs attribution lookups (`/attribution/check`). WITHOUT
-  /// it, events post unsigned to `/event/batch` and install attribution can't be
+  /// it, events post unsigned to `/event/batch`; that fallback works only when
+  /// the server app is explicitly configured as `legacy_unsigned`, and install
+  /// attribution can't be
   /// surfaced back via [Reflect.onAttributionChanged] / [Reflect.getAttribution]
   /// (deferred deep links still work). Treat as a secret — never commit it.
   final String? signingSecret;
@@ -124,10 +128,10 @@ class ReflectConfig {
     this.eventDeduplicationIdsMaxSize,
   });
 
-  /// Consent state to apply to the FIRST events (app_install / app_open) before
-  /// `setConsent` can run — "granted" | "denied". When "denied", the SDK does
-  /// not collect android_id / app_set_id / idfv / ad-id on those events. Use it
-  /// for CMP-gated apps that default to denied. Defaults to "granted".
+  /// Consent state to apply before the first measurement can run — "granted" |
+  /// "denied". When denied, measurement events are dropped and identifiers such
+  /// as android_id / app_set_id / idfv / ad-id are not collected until a later
+  /// grant. Use it for CMP-gated apps. Defaults to "granted".
   final String? initialConsent;
 
   Map<String, dynamic> toJson() => {
