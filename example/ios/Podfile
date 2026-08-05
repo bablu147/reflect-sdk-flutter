@@ -27,6 +27,22 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 
 flutter_ios_podfile_setup
 
+# ReflectCore lives in a SEPARATE repo and is NOT on CocoaPods trunk (verified:
+# trunk returns 404 for it), so its location depends on the checkout:
+#   • monorepo / side-by-side  -> the sibling path
+#   • a standalone clone of this tag -> the pinned git tag
+# A bare `:path => '../../../reflect-ios'` escapes the repo root, so it could
+# never resolve for anyone who cloned this repo — `pod install` failed outright.
+reflect_core_local = File.expand_path('../../../reflect-ios', __dir__)
+reflect_core_tag   = ENV['REFLECT_CORE_TAG'] || '1.1.1'
+def reflect_core_pod(local, tag)
+  if File.exist?(File.join(local, 'ReflectCore.podspec'))
+    pod 'ReflectCore', :path => local
+  else
+    pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => tag
+  end
+end
+
 target 'Runner' do
   use_frameworks!
 
@@ -35,7 +51,7 @@ target 'Runner' do
   # Shared native engine — the reflect_sdk plugin depends on 'ReflectCore' (~> 1.1).
   # In the monorepo, resolve it via the local path (published consumers get it from
   # CocoaPods trunk, or a :git line pointing at github.com/bablu147/reflect-ios).
-  pod 'ReflectCore', :path => '../../../reflect-ios'
+  reflect_core_pod(reflect_core_local, reflect_core_tag)
   target 'RunnerTests' do
     inherit! :search_paths
   end

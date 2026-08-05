@@ -1,12 +1,12 @@
 Pod::Spec.new do |s|
   s.name             = 'reflect_sdk'
-  s.version          = '1.7.1'
+  s.version          = '1.7.2'
   s.summary          = 'Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking, and SKAN.'
   s.description      = <<-DESC
 Reflect SDK Flutter plugin for iOS. Provides mobile attribution, event tracking,
 deep linking, and SKAN conversion value management.
                        DESC
-  s.homepage         = 'https://reflect.bablu147147.workers.dev'
+  s.homepage         = 'https://github.com/bablu147/reflect-sdk-flutter'
   s.license          = { :type => 'MIT', :file => '../LICENSE' }
   s.author           = { 'Retroage Engineering' => 'hello@retroage.dev' }
   s.source           = { :path => '.' }

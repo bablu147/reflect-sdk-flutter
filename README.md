@@ -256,9 +256,25 @@ shows the modern form.
 The AAR brings its transitive deps (Play Install Referrer, App Set ID,
 ads-identifier) and R8 consumer rules automatically.
 
-**iOS** needs no repository step: `ReflectCore` resolves through the podspec's
-`~> 1.1` constraint. Run `pod update ReflectCore` if you have a lockfile pinned to
-an older patch.
+**iOS also needs one line — the plugin cannot supply it.** The podspec declares
+`ReflectCore ~> 1.1`, but **`ReflectCore` is not published on CocoaPods trunk**
+(`trunk.cocoapods.org/api/v1/pods/ReflectCore` → 404). CocoaPods does not follow a
+dependency to a git source on its own, so without this line `pod install` fails
+with *"None of your spec sources contain a spec satisfying the dependency:
+`ReflectCore (~> 1.1)`"*.
+
+Add it to your app's `ios/Podfile`, inside the target:
+
+```ruby
+target 'Runner' do
+  # … your existing pods …
+  pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => '1.1.1'
+end
+```
+
+Then `cd ios && pod install`. `1.1.1` satisfies the plugin's `~> 1.1` constraint
+and is the first core release that does not brand every event `flutter` on the
+wire — do not pin `1.1.0` or `1.0.0`.
 
 ## Quick start
 
