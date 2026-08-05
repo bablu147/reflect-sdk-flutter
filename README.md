@@ -188,6 +188,23 @@ flows automatically. To mark a build as test traffic, pass
 
 ## Install
 
+> **Not on pub.dev.** `pubspec.yaml` carries `publish_to: none` while the release
+> gates are open, so install from GitHub — the plugin is fully usable this way and
+> resolves its native cores exactly as a pub.dev install would.
+
+```yaml
+dependencies:
+  reflect_sdk:
+    git:
+      url: https://github.com/bablu147/reflect-sdk-flutter.git
+      ref: v1.7.2          # always pin a tag; `main` moves
+```
+
+Then `flutter pub get`. **Android also needs the JitPack repository** — see
+[How the native core is distributed](#how-the-native-core-is-distributed); a
+plugin cannot add it for you.
+
+
 > **Release gate:** this privacy-fixed wrapper and native core are source
 > candidates. Existing Flutter tags still resolve native core `1.0.0`, which does
 > not contain the containment guarantees documented here. Do not use an existing

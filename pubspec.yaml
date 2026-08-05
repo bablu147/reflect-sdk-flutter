@@ -1,6 +1,6 @@
 name: reflect_sdk
 description: Reflect MMP SDK for Flutter — mobile attribution, event tracking, deep linking, and SKAN support.
-version: 1.7.1
+version: 1.7.2
 publish_to: none # Source candidate: remove only after the release gates pass.
 homepage: https://reflect.bablu147147.workers.dev
 repository: https://github.com/bablu147/reflect-sdk-flutter
