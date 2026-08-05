@@ -28,8 +28,8 @@ Unity SDKs:
   now lives entirely in the native core — the Dart layer no longer posts events
   itself. (Previously the SDK always posted unsigned.)
 - **Shared native core, versioned.** Android resolves the core from JitPack
-  (`com.github.bablu147:reflect-android:1.0.0`); iOS from the `ReflectCore` pod
-  (`~> 1.0`). Inside the Reflect monorepo both build from `../../reflect-android` and
+  (`com.github.bablu147:reflect-android:1.1.0`); iOS from the `ReflectCore` pod
+  (`~> 1.1`, resolving to `1.1.1`). Inside the Reflect monorepo both build from `../../reflect-android` and
   `../../reflect-ios` source — no publish step. See
   [How the native core is distributed](#how-the-native-core-is-distributed).
 - **Expanded API surface.** Running on the shared core, the SDK gains these methods in
@@ -197,25 +197,51 @@ flows automatically. To mark a build as test traffic, pass
 > additionally blocked until the repository owner supplies the approved root
 > `LICENSE` file; add `CHANGELOG.md` before publication as well.
 
-The monorepo example currently validates local source. Once the release gate is
-complete, consumers will also need the platform repositories for the versioned cores:
+Consumers must add the platform repository for the Android core. **A plugin cannot
+do this for you** — the app's own repository block wins over anything the plugin
+declares, so without this step the build fails with
+`Could not find com.github.bablu147:reflect-android:1.1.0`, having searched only
+`google`, `mavenCentral` and `download.flutter.io`.
 
-- **Android** — add the JitPack repo so `com.github.bablu147:reflect-android`
-  resolves, in your app's `android/settings.gradle`:
+**Where it goes depends on your app's template**, and getting this wrong is the
+single most common integration failure:
 
-  ```gradle
-  dependencyResolutionManagement {
+- **Modern template** (Kotlin DSL — `android/build.gradle.kts`, and a
+  `settings.gradle.kts` that contains only `pluginManagement`): add it to the
+  root `allprojects` block.
+
+  ```kotlin
+  // android/build.gradle.kts
+  allprojects {
       repositories {
-          maven { url 'https://jitpack.io' }   // for com.github.bablu147:reflect-android
+          google()
+          mavenCentral()
+          maven { url = uri("https://jitpack.io") }   // com.github.bablu147:reflect-android
       }
   }
   ```
 
-  The AAR brings its transitive deps (Play Install Referrer, App Set ID,
-  ads-identifier) and R8 consumer rules automatically.
+- **Older template** with a `dependencyResolutionManagement` block in
+  `android/settings.gradle`: add it there instead.
 
-- **iOS** — install the matching privacy-fixed `ReflectCore` artifact. Do not pin
-  the old `1.0.0` tag.
+  ```gradle
+  dependencyResolutionManagement {
+      repositories {
+          maven { url 'https://jitpack.io' }   // com.github.bablu147:reflect-android
+      }
+  }
+  ```
+
+If you are unsure, put it in whichever file already lists `google()` and
+`mavenCentral()` — that is the block that governs resolution. `example/android/`
+shows the modern form.
+
+The AAR brings its transitive deps (Play Install Referrer, App Set ID,
+ads-identifier) and R8 consumer rules automatically.
+
+**iOS** needs no repository step: `ReflectCore` resolves through the podspec's
+`~> 1.1` constraint. Run `pod update ReflectCore` if you have a lockfile pinned to
+an older patch.
 
 ## Quick start
 

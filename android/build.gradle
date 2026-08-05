@@ -74,6 +74,16 @@ dependencies {
         implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     } else {
         // Published consumer: the core AAR brings its own transitive deps + R8 rules.
-        implementation 'com.github.bablu147:reflect-android:1.0.0'
+        //
+        // 1.1.0 is a PRIVACY FLOOR, not a routine bump. The 1.0.0 AAR this used to
+        // pin contains only ReflectBridge.kt and ReflectCore.kt — none of
+        // PrivacyTransportGate, PrivacyFailClosedState, PrivacyDeleteState or
+        // AttributionRetention — so every published Flutter app on Android was
+        // running without the transport gate, the fail-closed posture, the deletion
+        // journal, or the 90-day click-context retention. (Monorepo builds were
+        // unaffected: the branch above source-compiles the current core.)
+        // 1.1.0 also fixes X-Reflect-Platform, which reported "flutter" for every
+        // host on this engine. Do not downgrade.
+        implementation 'com.github.bablu147:reflect-android:1.1.0'
     }
 }
