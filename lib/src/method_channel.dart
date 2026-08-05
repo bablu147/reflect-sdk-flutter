@@ -299,7 +299,7 @@ class ReflectMethodChannel {
   }
 
   /// SDK version (synchronous; keep in lockstep with the native SDK_VERSION).
-  static String get sdkVersion => 'flutter-1.7.0';
+  static String get sdkVersion => 'flutter-1.7.2';
 
   /// Whether initialize() has completed (synchronous).
   static bool get isInitialized => _initialized;

@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools"
     package="com.reflect.flutter">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,14 +14,22 @@
          returns null and Meta/Samsung/Xiaomi/Vivo/Huawei installs fall back to
          organic. Mirrors Adjust's per-store referrer plugins. -->
     <queries>
-        <provider android:authorities="com.facebook.katana.provider.InstallReferrerProvider" />
-        <provider android:authorities="com.instagram.android.provider.InstallReferrerProvider" />
-        <provider android:authorities="com.sec.android.app.samsungapps.installreferrer" />
-        <provider android:authorities="com.xiaomi.market.installreferrer" />
-        <provider android:authorities="com.vivo.appstore.provider.referrer" />
-        <provider android:authorities="com.huawei.appmarket.commondata" />
+        <!-- tools:replace="android:authorities" — REQUIRED, and its absence made
+             every published build fail. AGP keys <queries><provider> by
+             android:name, which none of these have, so ALL of them collapse to one
+             merge key and are compared pairwise against the core AAR's identical
+             list, reporting a conflict between values that are the same.
+             Invisible in the monorepo (there the core is source and contributes no
+             manifest) and only reachable once the core resolves as an AAR — which
+             is exactly the path a pub.dev consumer takes. -->
+        <provider android:authorities="com.facebook.katana.provider.InstallReferrerProvider" tools:replace="android:authorities" />
+        <provider android:authorities="com.instagram.android.provider.InstallReferrerProvider" tools:replace="android:authorities" />
+        <provider android:authorities="com.sec.android.app.samsungapps.installreferrer" tools:replace="android:authorities" />
+        <provider android:authorities="com.xiaomi.market.installreferrer" tools:replace="android:authorities" />
+        <provider android:authorities="com.vivo.appstore.provider.referrer" tools:replace="android:authorities" />
+        <provider android:authorities="com.huawei.appmarket.commondata" tools:replace="android:authorities" />
         <!-- Reflect OEM-preinstall provider (dormant until an OEM provisions it). -->
-        <provider android:authorities="com.reflect.preinstall" />
+        <provider android:authorities="com.reflect.preinstall" tools:replace="android:authorities" />
         <!-- GMS advertising-id service — for the direct-binder GAID path
              (gaid_source="service") to be visible on Android 11+. -->
         <intent>

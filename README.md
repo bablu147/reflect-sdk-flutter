@@ -28,8 +28,8 @@ Unity SDKs:
   now lives entirely in the native core — the Dart layer no longer posts events
   itself. (Previously the SDK always posted unsigned.)
 - **Shared native core, versioned.** Android resolves the core from JitPack
-  (`com.github.bablu147:reflect-android:1.0.0`); iOS from the `ReflectCore` pod
-  (`~> 1.0`). Inside the Reflect monorepo both build from `../../reflect-android` and
+  (`com.github.bablu147:reflect-android:1.1.0`); iOS from the `ReflectCore` pod
+  (`~> 1.1`, resolving to `1.1.1`). Inside the Reflect monorepo both build from `../../reflect-android` and
   `../../reflect-ios` source — no publish step. See
   [How the native core is distributed](#how-the-native-core-is-distributed).
 - **Expanded API surface.** Running on the shared core, the SDK gains these methods in
@@ -188,6 +188,23 @@ flows automatically. To mark a build as test traffic, pass
 
 ## Install
 
+> **Not on pub.dev.** `pubspec.yaml` carries `publish_to: none` while the release
+> gates are open, so install from GitHub — the plugin is fully usable this way and
+> resolves its native cores exactly as a pub.dev install would.
+
+```yaml
+dependencies:
+  reflect_sdk:
+    git:
+      url: https://github.com/bablu147/reflect-sdk-flutter.git
+      ref: v1.7.2          # always pin a tag; `main` moves
+```
+
+Then `flutter pub get`. **Android also needs the JitPack repository** — see
+[How the native core is distributed](#how-the-native-core-is-distributed); a
+plugin cannot add it for you.
+
+
 > **Release gate:** this privacy-fixed wrapper and native core are source
 > candidates. Existing Flutter tags still resolve native core `1.0.0`, which does
 > not contain the containment guarantees documented here. Do not use an existing
@@ -197,25 +214,67 @@ flows automatically. To mark a build as test traffic, pass
 > additionally blocked until the repository owner supplies the approved root
 > `LICENSE` file; add `CHANGELOG.md` before publication as well.
 
-The monorepo example currently validates local source. Once the release gate is
-complete, consumers will also need the platform repositories for the versioned cores:
+Consumers must add the platform repository for the Android core. **A plugin cannot
+do this for you** — the app's own repository block wins over anything the plugin
+declares, so without this step the build fails with
+`Could not find com.github.bablu147:reflect-android:1.1.0`, having searched only
+`google`, `mavenCentral` and `download.flutter.io`.
 
-- **Android** — add the JitPack repo so `com.github.bablu147:reflect-android`
-  resolves, in your app's `android/settings.gradle`:
+**Where it goes depends on your app's template**, and getting this wrong is the
+single most common integration failure:
 
-  ```gradle
-  dependencyResolutionManagement {
+- **Modern template** (Kotlin DSL — `android/build.gradle.kts`, and a
+  `settings.gradle.kts` that contains only `pluginManagement`): add it to the
+  root `allprojects` block.
+
+  ```kotlin
+  // android/build.gradle.kts
+  allprojects {
       repositories {
-          maven { url 'https://jitpack.io' }   // for com.github.bablu147:reflect-android
+          google()
+          mavenCentral()
+          maven { url = uri("https://jitpack.io") }   // com.github.bablu147:reflect-android
       }
   }
   ```
 
-  The AAR brings its transitive deps (Play Install Referrer, App Set ID,
-  ads-identifier) and R8 consumer rules automatically.
+- **Older template** with a `dependencyResolutionManagement` block in
+  `android/settings.gradle`: add it there instead.
 
-- **iOS** — install the matching privacy-fixed `ReflectCore` artifact. Do not pin
-  the old `1.0.0` tag.
+  ```gradle
+  dependencyResolutionManagement {
+      repositories {
+          maven { url 'https://jitpack.io' }   // com.github.bablu147:reflect-android
+      }
+  }
+  ```
+
+If you are unsure, put it in whichever file already lists `google()` and
+`mavenCentral()` — that is the block that governs resolution. `example/android/`
+shows the modern form.
+
+The AAR brings its transitive deps (Play Install Referrer, App Set ID,
+ads-identifier) and R8 consumer rules automatically.
+
+**iOS also needs one line — the plugin cannot supply it.** The podspec declares
+`ReflectCore ~> 1.1`, but **`ReflectCore` is not published on CocoaPods trunk**
+(`trunk.cocoapods.org/api/v1/pods/ReflectCore` → 404). CocoaPods does not follow a
+dependency to a git source on its own, so without this line `pod install` fails
+with *"None of your spec sources contain a spec satisfying the dependency:
+`ReflectCore (~> 1.1)`"*.
+
+Add it to your app's `ios/Podfile`, inside the target:
+
+```ruby
+target 'Runner' do
+  # … your existing pods …
+  pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => '1.1.1'
+end
+```
+
+Then `cd ios && pod install`. `1.1.1` satisfies the plugin's `~> 1.1` constraint
+and is the first core release that does not brand every event `flutter` on the
+wire — do not pin `1.1.0` or `1.0.0`.
 
 ## Quick start
 
