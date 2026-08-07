@@ -34,7 +34,9 @@ deep linking, and SKAN conversion value management.
   s.frameworks = 'UIKit', 'AdSupport', 'StoreKit'
   # AdServices: Apple Search Ads attribution token (iOS 14.3+), the iOS analog
   # of the Android Play Install Referrer. Weak-linked so older OSes are fine.
-  s.weak_frameworks = 'AppTrackingTransparency', 'AdAttributionKit', 'AdServices'
+  # AdAttributionKit is deliberately absent — no source in the core or any
+  # wrapper imports it; Reflect handles AAK postbacks server-side only.
+  s.weak_frameworks = 'AppTrackingTransparency', 'AdServices'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
