@@ -1,5 +1,5 @@
 group 'com.reflect.flutter'
-version '1.7.0'
+version '1.7.3'
 
 buildscript {
     ext.kotlin_version = '1.8.22'
@@ -84,6 +84,6 @@ dependencies {
         // unaffected: the branch above source-compiles the current core.)
         // 1.1.0 also fixes X-Reflect-Platform, which reported "flutter" for every
         // host on this engine. Do not downgrade.
-        implementation 'com.github.bablu147:reflect-android:1.1.0'
+        implementation 'com.github.bablu147:reflect-android:1.1.2'
     }
 }

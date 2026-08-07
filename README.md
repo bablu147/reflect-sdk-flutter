@@ -28,8 +28,8 @@ Unity SDKs:
   now lives entirely in the native core — the Dart layer no longer posts events
   itself. (Previously the SDK always posted unsigned.)
 - **Shared native core, versioned.** Android resolves the core from JitPack
-  (`com.github.bablu147:reflect-android:1.1.0`); iOS from the `ReflectCore` pod
-  (`~> 1.1`, resolving to `1.1.1`). Inside the Reflect monorepo both build from `../../reflect-android` and
+  (`com.github.bablu147:reflect-android:1.1.2`); iOS from the `ReflectCore` pod
+  (`~> 1.1`, resolving to `1.1.2`). Inside the Reflect monorepo both build from `../../reflect-android` and
   `../../reflect-ios` source — no publish step. See
   [How the native core is distributed](#how-the-native-core-is-distributed).
 - **Expanded API surface.** Running on the shared core, the SDK gains these methods in
@@ -197,7 +197,7 @@ dependencies:
   reflect_sdk:
     git:
       url: https://github.com/bablu147/reflect-sdk-flutter.git
-      ref: v1.7.2          # always pin a tag; `main` moves
+      ref: v1.7.3          # always pin a tag; `main` moves
 ```
 
 Then `flutter pub get`. **Android also needs the JitPack repository** — see
@@ -205,19 +205,17 @@ Then `flutter pub get`. **Android also needs the JitPack repository** — see
 plugin cannot add it for you.
 
 
-> **Release gate:** this privacy-fixed wrapper and native core are source
-> candidates. Existing Flutter tags still resolve native core `1.0.0`, which does
-> not contain the containment guarantees documented here. Do not use an existing
-> tag for the Phase-0 privacy release. Publish matching immutable Android/iOS core
-> artifacts, pin a new wrapper tag to them, and pass the clean-consumer matrix
-> before restoring a consumer install command. `dart pub publish --dry-run` is
-> additionally blocked until the repository owner supplies the approved root
-> `LICENSE` file; add `CHANGELOG.md` before publication as well.
+> **Core versions.** `v1.7.3` pins the shared native cores at
+> **`reflect-android` `1.1.2`** (JitPack) and **`ReflectCore` `1.1.2`**
+> (CocoaPods git tag). The `1.1.x` line is the privacy floor — `1.0.0` shipped
+> with no privacy engine; never pin a core below `1.1.0`. If the `v1.7.3` tag is
+> not visible yet, the release is mid-rollout: `v1.7.2` is the previous good tag
+> (cores `1.1.0`/`1.1.1`, same privacy engine, without the 1.1.2 batch clamps).
 
 Consumers must add the platform repository for the Android core. **A plugin cannot
 do this for you** — the app's own repository block wins over anything the plugin
 declares, so without this step the build fails with
-`Could not find com.github.bablu147:reflect-android:1.1.0`, having searched only
+`Could not find com.github.bablu147:reflect-android:1.1.2`, having searched only
 `google`, `mavenCentral` and `download.flutter.io`.
 
 **Where it goes depends on your app's template**, and getting this wrong is the
@@ -268,13 +266,13 @@ Add it to your app's `ios/Podfile`, inside the target:
 ```ruby
 target 'Runner' do
   # … your existing pods …
-  pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => '1.1.1'
+  pod 'ReflectCore', :git => 'https://github.com/bablu147/reflect-ios.git', :tag => '1.1.2'
 end
 ```
 
-Then `cd ios && pod install`. `1.1.1` satisfies the plugin's `~> 1.1` constraint
-and is the first core release that does not brand every event `flutter` on the
-wire — do not pin `1.1.0` or `1.0.0`.
+Then `cd ios && pod install`. `1.1.2` satisfies the plugin's `~> 1.1` constraint;
+`1.1.1` was the first core release that does not brand every event `flutter` on
+the wire — do not pin `1.1.0` or `1.0.0`.
 
 ## Quick start
 
